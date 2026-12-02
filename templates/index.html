@@ -1,0 +1,170 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>MediTriage</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Barlow+Condensed:wght@500;600;700&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="{{ url_for('static', filename='style.css') }}">
+</head>
+<body>
+
+<header class="topbar">
+  <div class="topbar-inner">
+    <a class="wordmark" href="#desk" aria-label="MediTriage home">
+      <span class="wordmark-cross" aria-hidden="true"></span>MediTriage
+    </a>
+    <nav class="nav" aria-label="Main">
+      <a href="#desk" data-view="desk">Triage desk</a>
+      <a href="#stats" data-view="stats">Statistics</a>
+      <a href="#about" data-view="about">How it works</a>
+    </nav>
+    <ol class="board" aria-label="Patients waiting by priority">
+      <li class="p0"><span class="board-n" data-count="0">0</span><span>Critical</span></li>
+      <li class="p1"><span class="board-n" data-count="1">0</span><span>High</span></li>
+      <li class="p2"><span class="board-n" data-count="2">0</span><span>Moderate</span></li>
+      <li class="p3"><span class="board-n" data-count="3">0</span><span>Low</span></li>
+    </ol>
+  </div>
+</header>
+
+<main>
+
+  <!-- TRIAGE DESK -->
+  <section id="view-desk" class="view desk" aria-labelledby="desk-title">
+    <h1 id="desk-title" class="visually-hidden">Triage desk</h1>
+
+    <form id="intake" class="intake" novalidate>
+      <h2>Register a patient</h2>
+      <p class="hint">The model assigns a priority and the patient joins the queue in order.</p>
+
+      <div class="field">
+        <label for="name">Patient name</label>
+        <input id="name" name="name" type="text" autocomplete="off" maxlength="100" required>
+        <p class="error" data-error-for="name"></p>
+      </div>
+
+      <fieldset class="field">
+        <legend>Symptoms <span class="muted">(select all that apply)</span></legend>
+        <div class="symptoms">
+          {% for key, label in symptoms %}
+          <label class="chip">
+            <input type="checkbox" name="symptoms" value="{{ key }}">
+            <span>{{ label }}</span>
+          </label>
+          {% endfor %}
+        </div>
+        <p class="error" data-error-for="symptoms"></p>
+      </fieldset>
+
+      <fieldset class="field">
+        <legend>Vital signs</legend>
+        <div class="vitals-grid">
+          <div class="vital">
+            <label for="heart_rate">Heart rate</label>
+            <div class="unit-input"><input id="heart_rate" name="heart_rate" type="number" inputmode="numeric" min="20" max="250" step="1" required><span>BPM</span></div>
+            <p class="error" data-error-for="heart_rate"></p>
+          </div>
+          <div class="vital">
+            <label for="temperature">Temperature</label>
+            <div class="unit-input"><input id="temperature" name="temperature" type="number" inputmode="decimal" min="25" max="45" step="0.1" required><span>°C</span></div>
+            <p class="error" data-error-for="temperature"></p>
+          </div>
+          <div class="vital">
+            <label for="oxygen">Oxygen saturation</label>
+            <div class="unit-input"><input id="oxygen" name="oxygen" type="number" inputmode="numeric" min="0" max="100" step="1" required><span>%</span></div>
+            <p class="error" data-error-for="oxygen"></p>
+          </div>
+          <div class="vital bp">
+            <label for="systolic">Blood pressure</label>
+            <div class="bp-inputs">
+              <div class="unit-input"><input id="systolic" name="systolic" type="number" inputmode="numeric" min="1" max="300" step="1" aria-label="Systolic" placeholder="Sys" required></div>
+              <span class="slash" aria-hidden="true">/</span>
+              <div class="unit-input"><input id="diastolic" name="diastolic" type="number" inputmode="numeric" min="1" max="200" step="1" aria-label="Diastolic" placeholder="Dia" required><span>mmHg</span></div>
+            </div>
+            <p class="error" data-error-for="systolic"></p>
+            <p class="error" data-error-for="diastolic"></p>
+          </div>
+        </div>
+      </fieldset>
+
+      <div class="actions">
+        <button type="submit" class="btn primary" id="submit-btn">Assess and add to queue</button>
+        <button type="reset" class="btn ghost">Clear form</button>
+      </div>
+
+      <div id="result" class="result" hidden aria-live="polite"></div>
+    </form>
+
+    <section class="queue-panel" aria-labelledby="queue-title">
+      <div class="queue-head">
+        <div>
+          <h2 id="queue-title">Waiting queue</h2>
+          <p class="hint" id="queue-summary">No one is waiting.</p>
+        </div>
+        <button class="btn" id="call-next" disabled>Call next patient</button>
+      </div>
+      <ol id="queue" class="queue" aria-live="polite"></ol>
+      <div id="queue-empty" class="empty">
+        <p>The queue is empty. Register a patient to see their triage tag here.</p>
+      </div>
+    </section>
+  </section>
+
+  <!-- STATISTICS -->
+  <section id="view-stats" class="view stats" aria-labelledby="stats-title" hidden>
+    <h1 id="stats-title">Statistics</h1>
+    <div class="totals">
+      <div><span class="total-n" id="stat-total">0</span><span>waiting now</span></div>
+      <div><span class="total-n" id="stat-treated">0</span><span>called in to be seen</span></div>
+      <div><span class="total-n" id="stat-urgent">0%</span><span>of the queue is critical or high</span></div>
+    </div>
+    <h2>Waiting patients by priority</h2>
+    <div id="stat-bars" class="bars"></div>
+  </section>
+
+  <!-- ABOUT -->
+  <section id="view-about" class="view about" aria-labelledby="about-title" hidden>
+    <h1 id="about-title">How MediTriage works</h1>
+    <ol class="steps">
+      <li>
+        <h3>Intake</h3>
+        <p>Staff enter the patient's name, presenting symptoms and five vital signs: heart rate, temperature, oxygen saturation and systolic and diastolic blood pressure.</p>
+      </li>
+      <li>
+        <h3>Assessment</h3>
+        <p>A decision tree model (scikit-learn, depth 14) reads the 12 inputs and predicts one of four priorities. The confidence shown is the model's probability for that priority.</p>
+      </li>
+      <li>
+        <h3>Queueing</h3>
+        <p>The patient is inserted into a linked list sorted by priority. Patients with the same priority keep their arrival order.</p>
+      </li>
+      <li>
+        <h3>Calling in</h3>
+        <p>"Call next patient" takes the person at the front of the queue, always the most urgent one who has waited longest.</p>
+      </li>
+    </ol>
+
+    <h2>Priority levels</h2>
+    <ul class="legend">
+      <li class="p0"><strong>Critical</strong> Needs immediate attention.</li>
+      <li class="p1"><strong>High</strong> Should be seen very soon.</li>
+      <li class="p2"><strong>Moderate</strong> Stable, seen after urgent cases.</li>
+      <li class="p3"><strong>Low</strong> Minor complaint, can wait.</li>
+    </ul>
+
+    <aside class="notice">
+      <h2>Educational project</h2>
+      <p>The model is trained on 20,000 synthetic cases (5,000 per priority) generated by a scoring rule, not on real patient data. Do not use it to make clinical decisions. Queue data is kept in memory and clears when the server restarts.</p>
+    </aside>
+  </section>
+
+</main>
+
+<div id="toast" class="toast" role="status" aria-live="polite" hidden></div>
+
+<script src="{{ url_for('static', filename='app.js') }}"></script>
+</body>
+</html>
